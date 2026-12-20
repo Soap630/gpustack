@@ -296,6 +296,10 @@ async def test_server_proxy_sends_component_specific_payload(
         ("true", True),
         ("t", True),
         ("y", True),
+        (0, False),
+        (1, True),
+        (0.0, False),
+        (1.0, True),
         (None, False),
         (False, False),
         (True, True),
@@ -317,10 +321,19 @@ async def test_json_stream_matches_forwarded_body(value, expected):
 
 
 @pytest.mark.asyncio
-async def test_invalid_json_stream_is_rejected_before_routing(monkeypatch):
+async def test_omitted_json_stream_is_not_added_to_body():
+    _, stream, body, _ = await openai_route.parse_request_body(_request())
+
+    assert stream is False
+    assert "stream" not in body
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", ["treu", 2, -1, 0.5, [], [1], {}, {"bad": True}])
+async def test_invalid_json_stream_is_rejected_before_routing(monkeypatch, value):
     _stub_resolution(monkeypatch, route=None)
     request = _request()
-    request.json = AsyncMock(return_value={"model": "qwen3", "stream": "treu"})
+    request.json = AsyncMock(return_value={"model": "qwen3", "stream": value})
 
     with pytest.raises(BadRequestException) as exc:
         await openai_route.proxy_request_by_model(request, SimpleNamespace(id=1))

@@ -565,13 +565,14 @@ async def parse_json_body(request: Request):
     try:
         body_json = await request.json()
         model_name = body_json.get("model")
-        stream = body_json.get("stream", False)
-        if stream is None:
-            # OpenAI clients can send null, but some engines require a boolean.
-            stream = body_json["stream"] = False
-        elif isinstance(stream, str):
-            # Match the engine's boolean aliases when choosing the SSE relay.
-            stream = body_json["stream"] = _STREAM_BOOL.validate_python(stream)
+        stream = False
+        if "stream" in body_json:
+            # Use the same boolean for the relay and the engine, treating null
+            # as non-streaming without adding a flag to requests that omit it.
+            value = body_json["stream"]
+            if value is not None:
+                stream = _STREAM_BOOL.validate_python(value)
+            body_json["stream"] = stream
         return body_json, model_name, stream
     except Exception as e:
         raise BadRequestException(
