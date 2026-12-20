@@ -27,17 +27,20 @@ def _gguf_transport_failure(detail: str) -> bool:
         detail.rstrip(),
     ):
         return _retryable_http_status(int(match.group(1)))
-    if "open http file" in detail or re.search(
-        r'\bread [^:\n]+: get "https?://', detail
-    ):
+    if "open http file" not in detail and not re.search(r"\bread [^:\r\n]+:", detail):
+        return False
+    # Go wraps failed requests as *url.Error. The reason varies by transport,
+    # but a failed request cannot establish model incompatibility.
+    request_error = re.search(r'\b(?:head|get) "https?://[^"\r\n]+": ', detail)
+    if "open http file" in detail or request_error:
         if match := re.search(r"\bstatus(?: code)? ([0-9]{3})\b", detail):
             return _retryable_http_status(int(match.group(1)))
-    elif not re.search(r"\bread [^:\r\n]+:", detail):
-        return False
-    # Only connection-level EOF is transient. A truncated GGUF can also
-    # report EOF while parsing its contents.
+        if request_error:
+            return True
+    # Body reads may fail without a URL. Keep a bare parser EOF cacheable.
     if re.search(
-        r'\b(?:do (?:head|get) request|get "https?://[^"\n]+"): (?:.*: )?(?:unexpected )?eof\s*$',
+        r"\b(?:net/http:|http2:|read tcp[46]? |"
+        r"do (?:head|get) request: (?:.*: )?(?:unexpected )?eof\s*$)",
         detail,
         re.MULTILINE,
     ):

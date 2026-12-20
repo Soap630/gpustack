@@ -636,6 +636,28 @@ async def test_hub_failure_omits_signed_urls(
             b'lookup huggingface.co on 192.0.2.1:53: dial udp 192.0.2.1:53: i/o timeout',
             True,
         ),
+        (
+            b'failed to parse GGUF file: open http file: stat: do head request: '
+            b'do request: Head "https://example.org/q2.gguf": net/http: HTTP/1.x '
+            b'transport connection broken: malformed HTTP status code "restarting"',
+            True,
+        ),
+        (
+            b'failed to parse GGUF file: read magic: Get "https://example.org/q2.gguf": '
+            b'net/http: HTTP/1.x transport connection broken: malformed HTTP response',
+            True,
+        ),
+        (
+            b'failed to parse GGUF file: read magic: Get "https://example.org/q2.gguf": '
+            b'dial tcp: lookup example.org: temporary failure in name resolution',
+            True,
+        ),
+        (b"failed to parse GGUF file: read magic: http2: client connection lost", True),
+        (
+            b"failed to parse GGUF file: read magic: read tcp 192.0.2.1:443: "
+            b"use of closed network connection",
+            True,
+        ),
         (b"failed to parse GGUF file: open http file: status 408", True),
         (
             b'failed to parse GGUF file: open http file: stat: do head request: '
